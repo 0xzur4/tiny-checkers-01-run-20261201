@@ -1,125 +1,107 @@
-import json,os,urllib.request as u,urllib.error as e
-U=os.environ['MAKEFUN_ENV_URL']
-O=u.build_opener(u.ProxyHandler({}))
+import json,os,sys,urllib.request,urllib.error
+U=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("no env")
+F="abcdefgh"
+A=(0,0,2,4,7,11,16,0)
+M=tuple(A[r]+(3 if 2<=r<=5 and 2<=f<=5 else 0)-(f in(0,7))+(8 if r==0 and f in(2,6) else 4 if r==0 and f==4 else 0) for r in range(8) for f in range(8))
+K=tuple(3*(min(f,7-f)+min(r,7-r))-6 for r in range(8) for f in range(8))
+T={}
 def P(p,b):
- r=u.Request(U+p,data=json.dumps(b).encode(),headers={'content-type':'application/json'})
+ q=urllib.request.Request(U+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
  try:
-  with O.open(r) as s:return json.load(s)
- except e.HTTPError as x:return{'_e':x.code}
-def B(t):
+  with urllib.request.urlopen(q) as r:return json.load(r)
+ except urllib.error.HTTPError as e:sys.exit(f"{p}: {e.code}")
+def B(o):
  b=bytearray(64)
- for i,c in enumerate(t.split()[0]):b[(i//4)*8+(i%4)*2+(i//4)%2]='.bBwW'.index(c)
+ for k,c in enumerate(o.split()[0]):
+  if c!=".":
+   r=k//4;f=(k%4)*2+r%2;b[r*8+f]={"b":1,"B":2,"w":3,"W":4}[c]
  return b
-def F(a):return''.join(chr(97+x%8)+str(x//8+1)for x in a)
-def C(b,s,i,p,a,t,o):
- r,f=divmod(i,8);d=False
- for dr,df in((1,-1),(1,1),(-1,1),(-1,-1)):
-  if p%2 and dr!=s:continue
-  x,y=r+dr,f+df
-  if not(0<=x<8 and 0<=y<8):continue
-  m=x*8+y;v=b[m]
-  if not v or(v<3)==(s>0)or m in t:continue
-  x2,y2=r+2*dr,f+2*df
-  if not(0<=x2<8 and 0<=y2<8):continue
-  l=x2*8+y2
-  if b[l]:continue
-  d=True
-  if p%2 and((s>0 and x2==7)or(s<0 and x2==0)):o.append((a+(l,),t+(m,)))
-  else:
-   n=b[:];n[m]=0;n[i]=0;n[l]=p;C(n,s,l,p,a+(l,),t+(m,),o)
- if t and not d:o.append((a,t))
+def D(b,i,p,s,path,caps,out):
+ r,f=divmod(i,8);n=0
+ for dr,df in ((s,1),(s,-1)) if p%2 else ((1,1),(1,-1),(-1,1),(-1,-1)):
+  r2,f2=r+2*dr,f+2*df
+  if 0<=r2<8 and 0<=f2<8:
+   m1=(r+dr)*8+f+df;m2=r2*8+f2;q=b[m1]
+   if q and (q<3)!=(p<3) and not b[m2]:
+    n=1;b[m1]=0;b[i]=0;b[m2]=p
+    if p%2 and ((p==1 and r2==7) or (p==3 and r2==0)):out.append((path+(m2,),caps+((m1,q),)))
+    else:D(b,m2,p,s,path+(m2,),caps+((m1,q),),out)
+    b[m1]=q;b[i]=p;b[m2]=0
+ if not n and len(path)>1:out.append((path,caps))
 def G(b,s):
- o=[]
+ c=[];q=[]
  for i,p in enumerate(b):
-  if p and(p<3)==(s>0):C(b,s,i,p,(i,),(),o)
- if o:return o
+  if not p or (p<3)!=(s==1):continue
+  D(b,i,p,s,(i,),(),c)
+  if c:continue
+  r,f=divmod(i,8)
+  for dr,df in ((s,1),(s,-1)) if p%2 else ((1,1),(1,-1),(-1,1),(-1,-1)):
+   r2,f2=r+dr,f+df
+   if 0<=r2<8 and 0<=f2<8 and not b[r2*8+f2]:q.append(((i,r2*8+f2),()))
+ return c or q
+def Y(b,m):
+ p=b[m[0][0]];t=m[0][-1];r=t//8
+ n=p+1 if p%2 and ((p==1 and r==7) or (p==3 and r==0)) else p
+ for j,_ in m[1]:b[j]=0
+ b[m[0][0]]=0;b[t]=n;return p
+def Z(b,m,p):
+ b[m[0][-1]]=0;b[m[0][0]]=p
+ for j,q in m[1]:b[j]=q
+def E(b):
+ s=m=n=0
  for i,p in enumerate(b):
-  if p and(p<3)==(s>0):
-   r,f=divmod(i,8)
-   for dr,df in((1,-1),(1,1),(-1,1),(-1,-1)):
-    if p%2 and dr!=s:continue
-    x,y=r+dr,f+df
-    if 0<=x<8 and 0<=y<8 and not b[x*8+y]:o.append(((i,x*8+y),()))
- return o
-def A(b,m):
- a,t=m;n=b[:];p=n[a[0]];n[a[0]]=0
- for x in t:n[x]=0
- z=a[-1]
- if p%2 and((p==1 and z//8==7)or(p==3 and z//8==0)):p+=1
- n[z]=p;return n
-V=(0,0,2,4,7,11,16,0)
-M=[0]*64;N=[0]*64
-for i in range(64):
- r,f=i//8,i%8
- if(r+f)%2:continue
- v=V[r]+(3 if 2<=r<=5 and 2<=f<=5 else 0)-(f==0 or f==7)
- if r==0:v+=8 if f in(2,6)else 4 if f==4 else 0
- M[i]=v;N[i]=3*((f if f<4 else 7-f)+(r if r<4 else 7-r))-6
-def E(b,s):
- m=0;p=0;n=0
- for i,x in enumerate(b):
-  if x:
-   n+=1
-   if x==1:m+=100;p+=M[i]
-   elif x==2:m+=130;p+=N[i]
-   elif x==3:m-=100;p-=M[63-i]
-   elif x==4:m-=130;p-=N[63-i]
- return(m+p+int(m*(24-n)/96))*s
-def S(b,s,d,a,c,t):
- if not d:return Q(b,s,a,c)
- k=(bytes(b),s,d);h=t.get(k);z=None
- if h:
-  v,f,z=h
-  if not f:return v
-  if f==1 and v>=c:return v
-  if f<0 and v<=a:return v
- m=G(b,s)
- if not m:return-100000-d
- m.sort(key=lambda x:(x!=z,-len(x[1])))
- w=-10**9;o=a;y=None
- for x in m:
-  v=-S(A(b,x),-s,d-1,-c,-a,t)
-  if v>w:w,y=v,x
-  if w>a:a=w
-  if a>=c:break
- t[k]=(w,0 if o<w<c else 1 if w>=c else-1,y)
- return w
-def Q(b,s,a,c):
- v=E(b,s)
- if v>=c:return c
+  if p==1:s+=100+M[i];m+=100;n+=1
+  elif p==2:s+=130+K[i];m+=130;n+=1
+  elif p==3:s-=100+M[63-i];m-=100;n+=1
+  elif p==4:s-=130+K[i];m-=130;n+=1
+ return s+int(m*(24-n)/96)
+def Q(b,s,a,be):
+ v=E(b)*s
+ if v>=be:return be
  if v>a:a=v
- m=[x for x in G(b,s) if x[1]]
- m.sort(key=lambda x:-len(x[1]))
- for x in m:
-  v=-Q(A(b,x),-s,-c,-a)
+ for m in G(b,s):
+  if not m[1]:break
+  p=Y(b,m);v=-Q(b,-s,-be,-a);Z(b,m,p)
   if v>a:a=v
-  if a>=c:break
+  if a>=be:return be
  return a
-def R(b,s):
- n=sum(p>0 for p in b);d=7 if n>12 else 8 if n>6 else 10
- m=G(b,s)
- if not m:return None
- if len(m)==1:return F(m[0][0])
- t={};w=-10**9;y=m[0];a=-10**9
- m.sort(key=lambda x:-len(x[1]))
- for x in m:
-  v=-S(A(b,x),-s,d-1,-10**9,-a,t)
-  if v>w:w,y=v,x
-  if v>a:a=v
- return F(y[0])
-while 1:
- g=P('/game',{})
- if g.get('status')=='done':break
- while g.get('status')=='your_move':
-  L=g.get('legal_moves')or[]
-  if not L:
-   P('/resign',{'game':g['game']});break
-  s=1 if g['colour']=='black' else-1
-  m=R(B(g['position']),s)
-  if m is None or m not in L:m=L[0]
-  h=P('/move',{'game':g['game'],'move':m})
-  if '_e' in h:
-   h=P('/move',{'game':g['game'],'move':L[0]})
-   if '_e' in h:
-    P('/resign',{'game':g['game']});break
-  g=h
+def S(b,s,d,a,be):
+ if d==0:return Q(b,s,a,be)
+ ms=G(b,s)
+ if not ms:return -10000-d
+ k=(bytes(b),s,d);e=T.get(k)
+ if e:
+  fl,v,bm=e
+  if fl==0:return v
+  if fl==1:a=max(a,v)
+  else:be=min(be,v)
+  if a>=be:return v
+  ms.sort(key=lambda m:m!=bm)
+ ms.sort(key=lambda m:-len(m[1]))
+ o=a;w=be;bv=-10**9;bm=None
+ for m in ms:
+  p=Y(b,m);v=-S(b,-s,d-1,-be,-a);Z(b,m,p)
+  if v>bv:bv=v;bm=m
+  if bv>a:a=bv
+  if a>=be:break
+ T[k]=(0 if o<bv<w else 1 if bv>=w else 2,bv,bm)
+ return bv
+def C(b,s):
+ ms=G(b,s)
+ if len(ms)==1:return ms[0]
+ n=sum(1 for p in b if p);d=7 if n>=13 else 8 if n>=7 else 10
+ ms.sort(key=lambda m:-len(m[1]));a=-10**9;bm=ms[0]
+ for m in ms:
+  p=Y(b,m);v=-S(b,-s,d-1,-10**9,-a);Z(b,m,p)
+  if v>a:a=v;bm=m
+ return bm
+def R(m):
+ return "".join(F[i%8]+str(i//8+1) for i in m[0])
+while True:
+ g=P("/game",{})
+ if g["status"]=="done":break
+ while g["status"]=="your_move":
+  b=B(g["position"]);s=1 if g["position"].split()[1]=="b" else -1
+  g=P("/move",{"game":g["game"],"move":R(C(b,s))})
+ print(f"game {g['game']}: {g['outcome']} by {g['reason']}",file=sys.stderr)
+print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost",file=sys.stderr)
