@@ -24,7 +24,7 @@ def C(b,s,i,p,a,t,o):
   l=x2*8+y2
   if b[l]:continue
   d=True
-  if p<3 and((s>0 and x2==7)or(s<0 and x2==0)):o.append((a+(l,),t+(m,)))
+  if p%2 and((s>0 and x2==7)or(s<0 and x2==0)):o.append((a+(l,),t+(m,)))
   else:
    n=b[:];n[m]=0;n[i]=0;n[l]=p;C(n,s,l,p,a+(l,),t+(m,),o)
  if t and not d:o.append((a,t))
@@ -45,7 +45,7 @@ def A(b,m):
  a,t=m;n=b[:];p=n[a[0]];n[a[0]]=0
  for x in t:n[x]=0
  z=a[-1]
- if p<3 and((p==1 and z//8==7)or(p==3 and z//8==0)):p+=1
+ if p%2 and((p==1 and z//8==7)or(p==3 and z//8==0)):p+=1
  n[z]=p;return n
 V=(0,0,2,4,7,11,16,0)
 M=[0]*64;N=[0]*64
